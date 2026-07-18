@@ -1,0 +1,1915 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CodeSnap</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/styles/github.min.css">
+    <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/highlight.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/file-saver@2.0.5/dist/FileSaver.min.js"></script>
+    <style>
+        *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+        :root{
+            --bg:#f5f5f7;--card:#fff;--sidebar:#fbfbfd;
+            --text:#1d1d1f;--text2:#86868b;--text3:#aeaeb2;
+            --border:#d2d2d7;--border-lt:#e8e8ed;
+            --accent:#007aff;--accent-h:#0077ed;
+            --red:#ff3b30;--green:#34c759;--yellow:#ffcc00;
+            --r-sm:6px;--r-md:10px;--r-lg:14px;--r-xl:20px;
+            --sh-sm:0 1px 3px rgba(0,0,0,.06);
+            --sh-md:0 4px 14px rgba(0,0,0,.08);
+            --sh-lg:0 8px 30px rgba(0,0,0,.12);
+            --font:-apple-system,BlinkMacSystemFont,'SF Pro Display','SF Pro Text','Helvetica Neue','PingFang SC',sans-serif;
+            --mono:'SF Mono','JetBrains Mono','Fira Code','Cascadia Code',Menlo,Consolas,monospace;
+        }
+        html,body{height:100%;overflow:hidden}
+        body{font-family:var(--font);color:var(--text);background:var(--bg);font-size:13px;line-height:1.5}
+        ::-webkit-scrollbar{width:6px;height:6px}
+        ::-webkit-scrollbar-track{background:transparent}
+        ::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+        ::-webkit-scrollbar-thumb:hover{background:var(--text3)}
+
+        #app{display:flex;flex-direction:column;height:100vh}
+        .header{
+            display:flex;align-items:center;gap:12px;
+            padding:0 20px;height:52px;min-height:52px;
+            background:rgba(255,255,255,.72);
+            backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+            border-bottom:1px solid var(--border-lt);z-index:100;
+        }
+        .header-left{display:flex;align-items:center;gap:10px;min-width:0}
+        .header-center{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-width:0}
+        .header-right{display:flex;align-items:center;gap:8px}
+        .logo{font-size:16px;font-weight:700;letter-spacing:-.3px;white-space:nowrap;color:var(--text)}
+        .logo span{background:linear-gradient(135deg,#007aff,#5856d6);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+        .project-name{font-size:12px;color:var(--text2);max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .main{display:flex;flex:1;overflow:hidden}
+
+        .btn{
+            display:inline-flex;align-items:center;gap:6px;
+            padding:6px 14px;border-radius:var(--r-sm);
+            font-size:12px;font-weight:500;font-family:var(--font);
+            cursor:pointer;border:none;transition:all .15s;white-space:nowrap;
+        }
+        .btn-primary{background:var(--accent);color:#fff}
+        .btn-primary:hover{background:var(--accent-h)}
+        .btn-secondary{background:var(--card);color:var(--text);border:1px solid var(--border)}
+        .btn-secondary:hover{background:#f0f0f5}
+        .btn-icon{
+            width:32px;height:32px;padding:0;display:inline-flex;
+            align-items:center;justify-content:center;border-radius:var(--r-sm);
+            background:transparent;border:none;cursor:pointer;color:var(--text2);transition:all .15s;
+        }
+        .btn-icon:hover{background:rgba(0,0,0,.06);color:var(--text)}
+        .btn-icon svg{width:18px;height:18px}
+        .btn svg{width:14px;height:14px;flex-shrink:0}
+        .btn:disabled{opacity:.4;cursor:not-allowed}
+        .badge{
+            display:inline-flex;align-items:center;justify-content:center;
+            min-width:18px;height:18px;padding:0 5px;border-radius:9px;
+            background:var(--accent);color:#fff;font-size:10px;font-weight:600;
+        }
+
+        .sidebar{
+            width:280px;min-width:220px;max-width:400px;
+            display:flex;flex-direction:column;
+            background:var(--sidebar);border-right:1px solid var(--border-lt);
+            overflow:hidden;transition:width .2s;
+        }
+        .sidebar.collapsed{width:0;min-width:0;border:none;overflow:hidden}
+        .sidebar-header{display:flex;align-items:center;gap:8px;padding:12px 14px 8px;min-height:44px}
+        .sidebar-title{font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;flex:1}
+        .sidebar-filter{
+            margin:0 14px 8px;padding:6px 10px;
+            border:1px solid var(--border-lt);border-radius:var(--r-sm);
+            font-size:12px;font-family:var(--font);
+            background:var(--card);color:var(--text);width:calc(100% - 28px);
+            outline:none;transition:border-color .15s;
+        }
+        .sidebar-filter:focus{border-color:var(--accent)}
+        .sidebar-filter::placeholder{color:var(--text3)}
+        .file-tree{flex:1;overflow-y:auto;padding:0 6px 14px}
+        .tree-item{display:flex;align-items:center;gap:4px;padding:3px 6px;border-radius:var(--r-sm);cursor:pointer;user-select:none;font-size:12px;color:var(--text);transition:background .1s}
+        .tree-item:hover{background:rgba(0,0,0,.04)}
+        .tree-item.selected{background:rgba(0,122,255,.1);color:var(--accent)}
+        .tree-item .icon{width:16px;height:16px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:13px}
+        .tree-item .arrow{width:14px;height:14px;flex-shrink:0;transition:transform .15s;color:var(--text3)}
+        .tree-item .arrow.open{transform:rotate(90deg)}
+        .tree-item .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .tree-item .checkbox{
+            width:16px;height:16px;border-radius:4px;
+            border:1.5px solid var(--border);flex-shrink:0;
+            display:flex;align-items:center;justify-content:center;
+            transition:all .15s;background:var(--card);
+        }
+        .tree-item .checkbox.checked{background:var(--accent);border-color:var(--accent)}
+        .tree-item .checkbox.checked::after{content:'';display:block;width:5px;height:8px;border:solid #fff;border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translate(-0.5px,-0.5px)}
+        .tree-children{margin-left:16px}
+        .tree-empty{padding:40px 20px;text-align:center;color:var(--text3);font-size:12px}
+        .tree-loading{padding:20px;text-align:center;color:var(--text2);font-size:12px}
+
+        .content{flex:1;overflow-y:auto;padding:20px 24px;display:flex;flex-direction:column;gap:24px}
+        .content-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--text3)}
+        .content-empty svg{width:48px;height:48px;opacity:.3}
+
+        .snap-card{position:relative}
+        .snap-card .card-actions{display:flex;align-items:center;gap:6px;margin-bottom:8px;opacity:0;transition:opacity .15s}
+        .snap-card:hover .card-actions{opacity:1}
+        .card-actions .file-path{flex:1;font-size:11px;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+        .terminal-wrapper{
+            border-radius:var(--r-lg);overflow:hidden;
+            box-shadow:var(--sh-md);transition:box-shadow .2s;
+        }
+        .snap-card:hover .terminal-wrapper{box-shadow:var(--sh-lg)}
+
+        .snap-frame{
+            border-radius:var(--r-lg);overflow:hidden;
+            box-shadow:var(--sh-md);transition:box-shadow .2s;
+        }
+        .snap-card:hover .snap-frame{box-shadow:var(--sh-lg)}
+        .snap-frame .terminal-wrapper{box-shadow:none!important;border-radius:0}
+        .snap-frame > .terminal-wrapper > .terminal-titlebar,
+        .snap-frame > .terminal-wrapper > .terminal-footer{background:transparent!important}
+        .snap-frame[data-bg="gradient"] .terminal-titlebar,
+        .snap-frame[data-bg="gradient"] .terminal-footer,
+        .snap-frame[data-bg="gradient"] .terminal-body{color:#fff!important}
+        .snap-frame[data-bg="gradient"] .line-numbers{color:rgba(255,255,255,.4)!important}
+        .snap-frame[data-bg="gradient"] .terminal-footer span{color:rgba(255,255,255,.4)!important}
+        .snap-frame[data-bg="image"] .terminal-titlebar,
+        .snap-frame[data-bg="image"] .terminal-footer{background:rgba(0,0,0,.35)!important;color:#fff!important}
+        .snap-frame[data-bg="image"] .terminal-body{background:rgba(0,0,0,.55)!important;color:#e0e0e0!important}
+        .snap-frame[data-bg="image"] .line-numbers{color:rgba(255,255,255,.35)!important}
+        .snap-frame[data-bg="image"] .terminal-footer span{color:rgba(255,255,255,.4)!important}
+
+        .terminal-titlebar{display:flex;align-items:center;gap:8px;padding:12px 16px;font-size:12px;font-weight:500;font-family:var(--font)}
+        .titlebar-dots{display:flex;gap:7px}
+        .dot{width:12px;height:12px;border-radius:50%}
+        .dot-r{background:#ff5f57}.dot-y{background:#febc2e}.dot-g{background:#28c840}
+        .titlebar-title{flex:1;text-align:center;opacity:.65;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .titlebar-spacer{width:52px}
+        .terminal-body{display:flex;padding:16px 0;overflow:hidden;font-family:var(--mono);font-size:13px;line-height:1.65}
+        .line-numbers{padding:0 14px;text-align:right;user-select:none;opacity:.35;font-size:12px;line-height:1.65;min-width:40px;flex-shrink:0}
+        .code-block{padding:0 20px 0 8px;overflow:hidden;flex:1;min-width:0}
+        .code-block pre{margin:0;font-family:inherit;font-size:inherit;line-height:inherit}
+        .code-block code{font-family:inherit;font-size:inherit;background:none!important;padding:0!important}
+        .terminal-footer{display:flex;align-items:center;justify-content:space-between;padding:8px 20px;font-size:10px;opacity:.35;font-family:var(--mono)}
+
+        /* ---- Theme color rules ---- */
+        [data-theme="macos-dark"] .terminal-titlebar{background:#2d2d2d;color:#ececec}
+        [data-theme="macos-dark"] .terminal-body{background:#1e1e1e;color:#ececec}
+        [data-theme="macos-dark"] .terminal-body .hljs{color:#ececec}
+        [data-theme="macos-dark"] .terminal-footer{background:#1e1e1e;color:#ececec}
+        [data-theme="macos-dark"] .line-numbers{color:#858585}
+        [data-theme="macos-dark"] .hljs-keyword,[data-theme="macos-dark"] .hljs-selector-tag{color:#c678dd}
+        [data-theme="macos-dark"] .hljs-string,[data-theme="macos-dark"] .hljs-attr{color:#98c379}
+        [data-theme="macos-dark"] .hljs-comment{color:#5c6370;font-style:italic}
+        [data-theme="macos-dark"] .hljs-number,[data-theme="macos-dark"] .hljs-literal{color:#d19a66}
+        [data-theme="macos-dark"] .hljs-title,[data-theme="macos-dark"] .hljs-function{color:#61afef}
+        [data-theme="macos-dark"] .hljs-built_in{color:#e6c07b}
+        [data-theme="macos-dark"] .hljs-type,[data-theme="macos-dark"] .hljs-class .hljs-title{color:#e5c07b}
+        [data-theme="macos-dark"] .hljs-meta{color:#61afef}
+        [data-theme="macos-dark"] .hljs-variable{color:#e06c75}
+
+        [data-theme="macos-light"] .terminal-titlebar{background:#e8e8e8;color:#333}
+        [data-theme="macos-light"] .terminal-body{background:#ffffff;color:#383a42}
+        [data-theme="macos-light"] .terminal-footer{background:#ffffff;color:#383a42}
+        [data-theme="macos-light"] .line-numbers{color:#a0a1a7}
+        [data-theme="macos-light"] .hljs-keyword{color:#a626a4}
+        [data-theme="macos-light"] .hljs-string{color:#50a14f}
+        [data-theme="macos-light"] .hljs-comment{color:#a0a1a7;font-style:italic}
+        [data-theme="macos-light"] .hljs-number,[data-theme="macos-light"] .hljs-literal{color:#986801}
+        [data-theme="macos-light"] .hljs-title,[data-theme="macos-light"] .hljs-function{color:#4078f2}
+        [data-theme="macos-light"] .hljs-built_in{color:#c18401}
+        [data-theme="macos-light"] .hljs-type{color:#c18401}
+        [data-theme="macos-light"] .hljs-meta{color:#4078f2}
+        [data-theme="macos-light"] .hljs-variable{color:#e45649}
+
+        [data-theme="dracula"] .terminal-titlebar{background:#21222c;color:#f8f8f2}
+        [data-theme="dracula"] .terminal-body{background:#282a36;color:#f8f8f2}
+        [data-theme="dracula"] .terminal-body .hljs{color:#f8f8f2}
+        [data-theme="dracula"] .terminal-footer{background:#282a36;color:#f8f8f2}
+        [data-theme="dracula"] .line-numbers{color:#6272a4}
+        [data-theme="dracula"] .hljs-keyword{color:#ff79c6}
+        [data-theme="dracula"] .hljs-string{color:#f1fa8c}
+        [data-theme="dracula"] .hljs-comment{color:#6272a4;font-style:italic}
+        [data-theme="dracula"] .hljs-number,[data-theme="dracula"] .hljs-literal{color:#bd93f9}
+        [data-theme="dracula"] .hljs-title,[data-theme="dracula"] .hljs-function{color:#50fa7b}
+        [data-theme="dracula"] .hljs-built_in{color:#8be9fd}
+        [data-theme="dracula"] .hljs-type{color:#8be9fd;font-style:italic}
+        [data-theme="dracula"] .hljs-meta{color:#50fa7b}
+        [data-theme="dracula"] .hljs-variable{color:#ffb86c}
+
+        [data-theme="monokai"] .terminal-titlebar{background:#1e1f1c;color:#f8f8f2}
+        [data-theme="monokai"] .terminal-body{background:#272822;color:#f8f8f2}
+        [data-theme="monokai"] .terminal-body .hljs{color:#f8f8f2}
+        [data-theme="monokai"] .terminal-footer{background:#272822;color:#f8f8f2}
+        [data-theme="monokai"] .line-numbers{color:#75715e}
+        [data-theme="monokai"] .hljs-keyword{color:#f92672}
+        [data-theme="monokai"] .hljs-string{color:#e6db74}
+        [data-theme="monokai"] .hljs-comment{color:#75715e;font-style:italic}
+        [data-theme="monokai"] .hljs-number,[data-theme="monokai"] .hljs-literal{color:#ae81ff}
+        [data-theme="monokai"] .hljs-title,[data-theme="monokai"] .hljs-function{color:#a6e22e}
+        [data-theme="monokai"] .hljs-built_in{color:#66d9ef}
+        [data-theme="monokai"] .hljs-type{color:#66d9ef;font-style:italic}
+        [data-theme="monokai"] .hljs-meta{color:#a6e22e}
+        [data-theme="monokai"] .hljs-variable{color:#fd971f}
+
+        [data-theme="nord"] .terminal-titlebar{background:#2e3440;color:#eceff4}
+        [data-theme="nord"] .terminal-body{background:#3b4252;color:#eceff4}
+        [data-theme="nord"] .terminal-body .hljs{color:#eceff4}
+        [data-theme="nord"] .terminal-footer{background:#3b4252;color:#eceff4}
+        [data-theme="nord"] .line-numbers{color:#4c566a}
+        [data-theme="nord"] .hljs-keyword{color:#81a1c1}
+        [data-theme="nord"] .hljs-string{color:#a3be8c}
+        [data-theme="nord"] .hljs-comment{color:#616e88;font-style:italic}
+        [data-theme="nord"] .hljs-number,[data-theme="nord"] .hljs-literal{color:#b48ead}
+        [data-theme="nord"] .hljs-title,[data-theme="nord"] .hljs-function{color:#88c0d0}
+        [data-theme="nord"] .hljs-built_in{color:#8fbcbb}
+        [data-theme="nord"] .hljs-type{color:#8fbcbb}
+        [data-theme="nord"] .hljs-meta{color:#88c0d0}
+        [data-theme="nord"] .hljs-variable{color:#d08770}
+
+        [data-theme="github"] .terminal-titlebar{background:#f0f0f0;color:#24292e}
+        [data-theme="github"] .terminal-body{background:#fafbfc;color:#24292e}
+        [data-theme="github"] .terminal-footer{background:#fafbfc;color:#24292e}
+        [data-theme="github"] .line-numbers{color:#babbbd}
+        [data-theme="github"] .hljs-keyword{color:#d73a49}
+        [data-theme="github"] .hljs-string{color:#032f62}
+        [data-theme="github"] .hljs-comment{color:#6a737d;font-style:italic}
+        [data-theme="github"] .hljs-number,[data-theme="github"] .hljs-literal{color:#005cc5}
+        [data-theme="github"] .hljs-title,[data-theme="github"] .hljs-function{color:#6f42c1}
+        [data-theme="github"] .hljs-built_in{color:#e36209}
+        [data-theme="github"] .hljs-type{color:#6f42c1}
+        [data-theme="github"] .hljs-meta{color:#6f42c1}
+        [data-theme="github"] .hljs-variable{color:#e36209}
+
+        [data-theme="one-dark"] .terminal-titlebar{background:#21252b;color:#dcdfe4}
+        [data-theme="one-dark"] .terminal-body{background:#282c34;color:#dcdfe4}
+        [data-theme="one-dark"] .terminal-body .hljs{color:#dcdfe4}
+        [data-theme="one-dark"] .terminal-footer{background:#282c34;color:#dcdfe4}
+        [data-theme="one-dark"] .line-numbers{color:#495162}
+        [data-theme="one-dark"] .hljs-keyword,[data-theme="one-dark"] .hljs-selector-tag{color:#c678dd}
+        [data-theme="one-dark"] .hljs-string,[data-theme="one-dark"] .hljs-attr{color:#98c379}
+        [data-theme="one-dark"] .hljs-comment{color:#5c6370;font-style:italic}
+        [data-theme="one-dark"] .hljs-number,[data-theme="one-dark"] .hljs-literal{color:#d19a66}
+        [data-theme="one-dark"] .hljs-title,[data-theme="one-dark"] .hljs-function{color:#61afef}
+        [data-theme="one-dark"] .hljs-built_in{color:#e6c07b}
+        [data-theme="one-dark"] .hljs-type,[data-theme="one-dark"] .hljs-class .hljs-title{color:#e5c07b}
+        [data-theme="one-dark"] .hljs-meta{color:#61afef}
+        [data-theme="one-dark"] .hljs-variable{color:#e06c75}
+
+        [data-theme="sunset"] .terminal-titlebar{background:#1a1a2e;color:#ede0d4}
+        [data-theme="sunset"] .terminal-body{background:#16213e;color:#ede0d4}
+        [data-theme="sunset"] .terminal-body .hljs{color:#ede0d4}
+        [data-theme="sunset"] .terminal-footer{background:#16213e;color:#ede0d4}
+        [data-theme="sunset"] .line-numbers{color:#4a4a6a}
+        [data-theme="sunset"] .hljs-keyword{color:#e2777a}
+        [data-theme="sunset"] .hljs-string{color:#f0c674}
+        [data-theme="sunset"] .hljs-comment{color:#6a6a8a;font-style:italic}
+        [data-theme="sunset"] .hljs-number,[data-theme="sunset"] .hljs-literal{color:#d4a76a}
+        [data-theme="sunset"] .hljs-title,[data-theme="sunset"] .hljs-function{color:#7ec8c8}
+        [data-theme="sunset"] .hljs-built_in{color:#e8a87c}
+        [data-theme="sunset"] .hljs-type{color:#e8a87c}
+        [data-theme="sunset"] .hljs-meta{color:#7ec8c8}
+        [data-theme="sunset"] .hljs-variable{color:#e2777a}
+
+        /* Modal */
+        .modal-overlay{
+            position:fixed;inset:0;background:rgba(0,0,0,.35);
+            backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+            display:flex;align-items:center;justify-content:center;
+            z-index:1000;opacity:0;pointer-events:none;transition:opacity .2s;
+        }
+        .modal-overlay.active{opacity:1;pointer-events:auto}
+        .modal{
+            background:var(--card);border-radius:var(--r-xl);
+            padding:28px;min-width:440px;max-width:560px;
+            box-shadow:var(--sh-lg);transform:scale(.96);transition:transform .2s;
+        }
+        .modal-overlay.active .modal{transform:scale(1)}
+        .modal h3{font-size:17px;font-weight:600;margin-bottom:4px}
+        .modal .modal-desc{font-size:12px;color:var(--text2);margin-bottom:20px}
+        .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:24px}
+        .form-group{margin-bottom:16px}
+        .form-group label{display:block;font-size:12px;font-weight:500;color:var(--text2);margin-bottom:6px}
+        .form-group input[type="text"],.form-group input[type="number"],.form-group select{
+            width:100%;padding:8px 12px;border:1px solid var(--border-lt);border-radius:var(--r-sm);
+            font-size:13px;font-family:var(--font);color:var(--text);background:var(--bg);outline:none;transition:border-color .15s;
+        }
+        .form-group input:focus,.form-group select:focus{border-color:var(--accent)}
+        .form-row{display:flex;gap:12px}
+        .form-row .form-group{flex:1}
+        /* checkbox / radio 选项组 */
+        .modal.modal-wide{max-width:680px}
+        /* 切换到源代码导出时加宽 modal，让一行能放更多选项 */
+        .modal.modal-xl{width:920px;max-width:calc(100vw - 40px)}
+        .check-group{display:flex;flex-wrap:wrap;gap:6px}
+        /* 字体网格：minmax 较小，配合宽 modal 一行可放 6-7 个 */
+        .check-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px}
+        .check-item{
+            display:grid;
+            grid-template-columns:auto 1fr;
+            align-items:center;     /* grid 的居中更精确，避免 flex 的 baseline 偏移 */
+            gap:7px;
+            padding:6px 9px;border:1px solid var(--border-lt);border-radius:var(--r-sm);
+            cursor:pointer;user-select:none;font-size:12px;color:var(--text);
+            background:var(--card);transition:all .15s;
+        }
+        .check-item:hover{border-color:var(--accent);background:var(--bg)}
+        /* 自定义 radio/checkbox 样式：用 appearance:none + 伪元素绘制圆点/对勾，
+           确保圆点与文字精确垂直对齐（原生 input 在不同浏览器中圆点位置不一致） */
+        .check-item input{
+            appearance:none;-webkit-appearance:none;
+            box-sizing:border-box;
+            width:14px;height:14px;flex-shrink:0;margin:0;
+            border:1.5px solid var(--border);background:var(--card);
+            cursor:pointer;position:relative;
+            align-self:center;
+            /* input 作为 replaced element，flex/grid 居中时几何中心比文字中心偏高，
+               用 top 微调使其中心与文字对齐 */
+            top:2px;
+            transition:all .15s;
+        }
+        .check-item input[type="checkbox"]{border-radius:3px}
+        .check-item input[type="radio"]{border-radius:50%}
+        .check-item input:hover{border-color:var(--accent)}
+        .check-item input:checked{background:var(--accent);border-color:var(--accent)}
+        /* checkbox 选中后的对勾（视觉居中：14px 容器里 4×8px 对勾，有效尺寸约 8.5px） */
+        .check-item input[type="checkbox"]:checked::after{
+            content:'';position:absolute;
+            left:3px;top:2px;width:4px;height:7px;
+            border:solid #fff;border-width:0 2px 2px 0;
+            transform:rotate(45deg);
+            box-sizing:content-box;
+        }
+        /* radio 选中后的内圆点（精确居中） */
+        .check-item input[type="radio"]:checked::after{
+            content:'';position:absolute;
+            left:50%;top:50%;width:5px;height:5px;border-radius:50%;
+            background:#fff;transform:translate(-50%,-50%);
+        }
+        .check-item.checked{border-color:var(--accent);background:rgba(0,122,255,.06)}
+        .check-item .check-label{flex:1;min-width:0}
+        /* 统计信息条 */
+        .stats-bar{
+            display:flex;flex-wrap:wrap;gap:18px;
+            padding:12px 14px;background:var(--bg);border:1px solid var(--border-lt);
+            border-radius:var(--r-sm);font-size:12px;color:var(--text2);margin-bottom:16px;
+        }
+        .stats-bar .stat-item{display:flex;align-items:baseline;gap:4px}
+        .stats-bar strong{color:var(--accent);font-weight:600;font-size:14px;font-variant-numeric:tabular-nums}
+        /* 提示文字 */
+        .hint{display:block;font-size:11px;color:var(--text3);margin-top:4px;line-height:1.4}
+        /* 预览区域 */
+        .preview-box{
+            border:1px solid var(--border-lt);border-radius:var(--r-sm);
+            padding:14px 16px;background:#fff;max-height:280px;overflow:auto;
+            color:var(--text);line-height:1.5;white-space:pre;
+            font-size:11px;tab-size:4;-moz-tab-size:4;
+        }
+        .preview-box .preview-empty{color:var(--text3);font-style:italic;white-space:normal}
+        .preview-box .preview-file{margin-bottom:14px}
+        .preview-box .preview-file:last-child{margin-bottom:0}
+        .preview-box .preview-filename{color:var(--text3);font-style:italic;margin-bottom:4px;display:block}
+        .preview-box .preview-code{display:block}
+        .preview-box .preview-more{color:var(--text3);font-style:italic;margin-top:8px;display:block;white-space:normal}
+        /* 预览触发按钮（在 form-row 中作为右侧按钮，自适应宽度） */
+        .preview-trigger{
+            white-space:nowrap;justify-content:center;gap:6px;
+            padding:8px 16px;font-size:13px;
+        }
+        /* 大预览区域（在独立预览 modal 中） */
+        .preview-large{
+            max-height:65vh;min-height:240px;
+            font-size:12px;padding:18px 20px;
+        }
+        .preview-large .preview-file{margin-bottom:20px}
+        .preview-large .preview-filename{margin-bottom:6px}
+        .preview-modal-actions{display:flex;justify-content:space-between;align-items:center;margin-top:18px;gap:12px}
+        .preview-modal-actions .preview-meta{font-size:11px;color:var(--text3)}
+        .theme-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+        .theme-card{border-radius:var(--r-sm);overflow:hidden;cursor:pointer;border:2px solid transparent;transition:border-color .15s}
+        .theme-card.active{border-color:var(--accent)}
+        .theme-card:hover{border-color:var(--border)}
+        .theme-card.active:hover{border-color:var(--accent)}
+        .theme-card-preview{height:42px;padding:4px 6px;font-size:6px;line-height:1.4;font-family:var(--mono);overflow:hidden}
+        .theme-card-name{font-size:10px;text-align:center;padding:4px;color:var(--text2)}
+        .bg-grid{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+        .bg-option{width:44px;height:44px;border-radius:var(--r-sm);cursor:pointer;border:2px solid transparent;transition:border-color .15s}
+        .bg-option.active{border-color:var(--accent)}
+        .bg-option:hover{border-color:var(--border)}
+        .bg-option.active:hover{border-color:var(--accent)}
+        .bg-upload{
+            display:flex;align-items:center;gap:8px;padding:8px 12px;
+            border:1px dashed var(--border);border-radius:var(--r-sm);
+            cursor:pointer;font-size:12px;color:var(--text2);transition:all .15s;
+        }
+        .bg-upload:hover{border-color:var(--accent);color:var(--accent)}
+        .bg-upload input{display:none}
+
+        .toast-container{position:fixed;top:64px;right:20px;z-index:2000;display:flex;flex-direction:column;gap:8px}
+        .toast{padding:10px 18px;border-radius:var(--r-md);background:var(--text);color:#fff;font-size:12px;font-weight:500;box-shadow:var(--sh-md);animation:toastIn .25s ease;transition:all .2s}
+        .toast.out{opacity:0;transform:translateX(20px)}
+        .toast.success{background:#34c759}
+        .toast.error{background:#ff3b30}
+        @keyframes toastIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:none}}
+
+        .progress-bar{position:fixed;top:52px;left:0;right:0;height:3px;z-index:200;background:transparent}
+        .progress-bar .bar{height:100%;background:var(--accent);border-radius:0 2px 2px 0;transition:width .3s;width:0}
+        .progress-bar.active .bar{animation:indeterminate 1.5s ease infinite}
+        .progress-bar.determinate .bar{animation:none}
+        @keyframes indeterminate{0%{width:0;margin-left:0}50%{width:60%}100%{width:0;margin-left:100%}}
+
+        .resize-handle{width:4px;cursor:col-resize;background:transparent;transition:background .15s;flex-shrink:0}
+        .resize-handle:hover{background:var(--accent);opacity:.3}
+
+        /* Export progress overlay */
+        .export-progress{
+            position:fixed;inset:0;background:rgba(0,0,0,.45);
+            backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+            display:flex;align-items:center;justify-content:center;z-index:3000;
+            opacity:0;pointer-events:none;transition:opacity .2s;
+        }
+        .export-progress.active{opacity:1;pointer-events:auto}
+        .export-progress-box{
+            background:var(--card);border-radius:var(--r-xl);padding:32px 40px;
+            text-align:center;min-width:320px;box-shadow:var(--sh-lg);
+        }
+        .export-progress-box h4{font-size:15px;font-weight:600;margin-bottom:8px}
+        .export-progress-box .ep-info{font-size:12px;color:var(--text2);margin-bottom:16px}
+        .ep-track{width:100%;height:6px;background:var(--border-lt);border-radius:3px;overflow:hidden}
+        .ep-fill{height:100%;background:var(--accent);border-radius:3px;transition:width .25s ease;width:0}
+        .ep-counter{margin-top:10px;font-size:12px;color:var(--text2)}
+        .ep-cancel{margin-top:16px}
+
+        @media(max-width:768px){
+            .sidebar{position:absolute;z-index:50;height:calc(100vh - 52px);box-shadow:var(--sh-lg)}
+            .sidebar.collapsed{transform:translateX(-100%)}
+        }
+    </style>
+</head>
+<body>
+<div id="app">
+    <div class="progress-bar" id="progressBar"><div class="bar"></div></div>
+
+    <header class="header">
+        <div class="header-left">
+            <button class="btn-icon" id="toggleSidebar" title="Toggle sidebar">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            </button>
+            <div class="logo"><span>CodeSnap</span></div>
+            <span class="project-name" id="projectName"></span>
+        </div>
+        <div class="header-center">
+            <button class="btn btn-secondary" id="openFolder">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                打开项目文件夹
+            </button>
+        </div>
+        <div class="header-right">
+            <button class="btn-icon" id="btnSettings" title="主题与背景设置">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </button>
+            <button class="btn btn-primary" id="btnBatchExport" disabled>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                批量保存
+                <span class="badge" id="selectedCount" style="display:none">0</span>
+            </button>
+        </div>
+    </header>
+
+    <div class="main">
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <span class="sidebar-title">项目文件</span>
+                <button class="btn-icon" id="btnExpandAll" title="全部展开" style="width:24px;height:24px">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:14px;height:14px"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <button class="btn-icon" id="btnCollapseAll" title="全部折叠" style="width:24px;height:24px">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:14px;height:14px"><polyline points="18 15 12 9 6 15"/></svg>
+                </button>
+            </div>
+            <input type="text" class="sidebar-filter" id="fileFilter" placeholder="搜索文件..." />
+            <div class="file-tree" id="fileTree">
+                <div class="tree-empty"><p>点击「打开项目文件夹」<br>选择你的项目目录</p></div>
+            </div>
+        </aside>
+        <div class="resize-handle" id="resizeHandle"></div>
+        <div class="content" id="content">
+            <div class="content-empty" id="emptyState">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+                <p>从左侧文件树中选择文件</p>
+                <span style="font-size:12px;color:var(--text3)">勾选文件后，代码预览将在此处显示</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Settings Modal -->
+<div class="modal-overlay" id="settingsModal">
+    <div class="modal">
+        <h3>外观设置</h3>
+        <p class="modal-desc">自定义终端主题、背景壁纸和代码样式</p>
+        <div class="form-group">
+            <label>终端主题</label>
+            <div class="theme-grid" id="themeGrid"></div>
+        </div>
+        <div class="form-group">
+            <label>截图背景</label>
+            <div class="bg-grid" id="bgGrid"></div>
+            <label class="bg-upload" id="bgUpload">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:16px;height:16px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                上传自定义背景图片
+                <input type="file" accept="image/*" id="bgFileInput">
+            </label>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label>字体大小</label>
+                <select id="fontSizeSelect">
+                    <option value="11">11px</option><option value="12">12px</option>
+                    <option value="13" selected>13px</option><option value="14">14px</option>
+                    <option value="15">15px</option><option value="16">16px</option><option value="18">18px</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>最大行数</label>
+                <select id="maxLinesSelect">
+                    <option value="100">100 行</option><option value="200">200 行</option>
+                    <option value="500" selected>500 行</option><option value="1000">1000 行</option>
+                    <option value="0">不限制</option>
+                </select>
+            </div>
+        </div>
+        <div class="form-group">
+            <label>窗口样式</label>
+            <select id="windowStyleSelect">
+                <option value="macos">macOS 窗口 (红黄绿按钮)</option>
+                <option value="simple">简洁标题栏</option>
+                <option value="none">无标题栏</option>
+            </select>
+        </div>
+        <div class="modal-actions">
+            <button class="btn btn-secondary" onclick="app.closeModal('settingsModal')">关闭</button>
+        </div>
+    </div>
+</div>
+
+<!-- Batch Export Modal -->
+<div class="modal-overlay" id="batchModal">
+    <div class="modal modal-wide">
+        <h3>批量导出</h3>
+        <p class="modal-desc">配置导出类型、命名规则和保存方式</p>
+
+        <!-- 导出类型：radio 互斥 -->
+        <div class="form-group">
+            <label>导出类型</label>
+            <div class="check-group">
+                <label class="check-item">
+                    <input type="radio" name="exportType" value="image" checked>
+                    <span class="check-label">截图 (图片)</span>
+                </label>
+                <label class="check-item">
+                    <input type="radio" name="exportType" value="source">
+                    <span class="check-label">源代码 (文本)</span>
+                </label>
+            </div>
+        </div>
+
+        <!-- 截图选项 -->
+        <div id="imageOptions">
+            <div class="form-group">
+                <label>命名方式</label>
+                <div class="check-group">
+                    <label class="check-item">
+                        <input type="radio" name="namingStyle" value="original" checked>
+                        <span class="check-label">原文件名 (filename.png)</span>
+                    </label>
+                    <label class="check-item">
+                        <input type="radio" name="namingStyle" value="prefix">
+                        <span class="check-label">前缀 + 编号 (prefix_001.png)</span>
+                    </label>
+                    <label class="check-item">
+                        <input type="radio" name="namingStyle" value="path">
+                        <span class="check-label">包含路径 (src_main_App.png)</span>
+                    </label>
+                </div>
+            </div>
+            <div class="form-group" id="prefixGroup" style="display:none">
+                <label>文件名前缀</label>
+                <input type="text" id="customPrefix" placeholder="例如: code-snap" value="codesnap">
+            </div>
+            <div class="form-group">
+                <label>导出分辨率</label>
+                <div class="check-group">
+                    <label class="check-item">
+                        <input type="radio" name="exportScale" value="1">
+                        <span class="check-label">1x 标准</span>
+                    </label>
+                    <label class="check-item">
+                        <input type="radio" name="exportScale" value="2" checked>
+                        <span class="check-label">2x 高清</span>
+                    </label>
+                    <label class="check-item">
+                        <input type="radio" name="exportScale" value="3">
+                        <span class="check-label">3x 超清</span>
+                    </label>
+                </div>
+            </div>
+            <div class="form-group">
+                <label>图片格式</label>
+                <div class="check-group">
+                    <label class="check-item">
+                        <input type="radio" name="exportFormat" value="png" checked>
+                        <span class="check-label">PNG</span>
+                    </label>
+                    <label class="check-item">
+                        <input type="radio" name="exportFormat" value="jpeg">
+                        <span class="check-label">JPEG (较小)</span>
+                    </label>
+                    <label class="check-item">
+                        <input type="radio" name="exportFormat" value="webp">
+                        <span class="check-label">WebP</span>
+                    </label>
+                </div>
+            </div>
+            <div class="form-group">
+                <label>保存方式</label>
+                <div class="check-group">
+                    <label class="check-item">
+                        <input type="radio" name="saveMethod" value="zip" checked>
+                        <span class="check-label">打包为 ZIP 下载</span>
+                    </label>
+                    <label class="check-item">
+                        <input type="radio" name="saveMethod" value="directory">
+                        <span class="check-label">选择文件夹逐个保存</span>
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <!-- 源代码选项 -->
+        <div id="sourceOptions" style="display:none">
+            <p class="modal-desc" style="margin:-4px 0 12px;color:var(--text3)">导出文件只包含源代码文件名和代码正文，无任何修饰。</p>
+
+            <!-- 统计信息 -->
+            <div class="stats-bar" id="exportStats">
+                <span class="stat-item">已选文件 <strong id="statFileCount">0</strong> 个</span>
+                <span class="stat-item">预计字符 <strong id="statCharCount">0</strong></span>
+                <span class="stat-item">预计页面 <strong id="statPageCount">0</strong> 页</span>
+                <span class="stat-item">将生成 <strong id="statOutputCount">0</strong> 个文件</span>
+            </div>
+
+            <!-- 自定义文件名 -->
+            <div class="form-group">
+                <label>导出文件名</label>
+                <input type="text" id="exportFileName" value="source-code" placeholder="例如: my-code">
+                <span class="hint">多文件导出时会自动添加后缀，例如 source-code-Menlo.txt</span>
+            </div>
+
+            <!-- 导出格式 + 代码字号 并排（节省垂直空间） -->
+            <div class="form-row">
+                <div class="form-group" style="flex:0 0 auto;min-width:240px">
+                    <label>导出格式（可多选）</label>
+                    <div class="check-group">
+                        <label class="check-item">
+                            <input type="checkbox" class="source-format" value="txt" checked>
+                            <span class="check-label">TXT (.txt)</span>
+                        </label>
+                        <label class="check-item">
+                            <input type="checkbox" class="source-format" value="doc">
+                            <span class="check-label">Word (.doc)</span>
+                        </label>
+                    </div>
+                </div>
+                <div class="form-group" style="flex:1">
+                    <label>代码字号</label>
+                    <div class="check-group">
+                        <label class="check-item"><input type="radio" name="sourceFontSize" value="9"><span class="check-label">9pt</span></label>
+                        <label class="check-item"><input type="radio" name="sourceFontSize" value="10" checked><span class="check-label">10pt</span></label>
+                        <label class="check-item"><input type="radio" name="sourceFontSize" value="11"><span class="check-label">11pt</span></label>
+                        <label class="check-item"><input type="radio" name="sourceFontSize" value="12"><span class="check-label">12pt</span></label>
+                        <label class="check-item"><input type="radio" name="sourceFontSize" value="14"><span class="check-label">14pt</span></label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 代码字体：checkbox 多选 -->
+            <div class="form-group">
+                <label>代码字体（可多选，每个字体生成独立文件）</label>
+                <div class="check-grid" id="sourceFontGrid">
+                    <label class="check-item"><input type="checkbox" class="source-font" value="SF Mono" checked><span class="check-label">SF Mono</span></label>
+                    <label class="check-item"><input type="checkbox" class="source-font" value="Menlo"><span class="check-label">Menlo</span></label>
+                    <label class="check-item"><input type="checkbox" class="source-font" value="Monaco"><span class="check-label">Monaco</span></label>
+                    <label class="check-item"><input type="checkbox" class="source-font" value="Consolas"><span class="check-label">Consolas</span></label>
+                    <label class="check-item"><input type="checkbox" class="source-font" value="Courier New"><span class="check-label">Courier New</span></label>
+                    <label class="check-item"><input type="checkbox" class="source-font" value="Courier"><span class="check-label">Courier</span></label>
+                    <label class="check-item"><input type="checkbox" class="source-font" value="JetBrains Mono"><span class="check-label">JetBrains Mono</span></label>
+                    <label class="check-item"><input type="checkbox" class="source-font" value="Fira Code"><span class="check-label">Fira Code</span></label>
+                    <label class="check-item"><input type="checkbox" class="source-font" value="Source Code Pro"><span class="check-label">Source Code Pro</span></label>
+                    <label class="check-item"><input type="checkbox" class="source-font" value="Cascadia Code"><span class="check-label">Cascadia Code</span></label>
+                    <label class="check-item"><input type="checkbox" class="source-font" value="Andale Mono"><span class="check-label">Andale Mono</span></label>
+                    <label class="check-item"><input type="checkbox" class="source-font" value="DejaVu Sans Mono"><span class="check-label">DejaVu Sans Mono</span></label>
+                    <label class="check-item"><input type="checkbox" class="source-font" value="Liberation Mono"><span class="check-label">Liberation Mono</span></label>
+                </div>
+            </div>
+
+            <!-- 包含文件名行 + 预览按钮 并排 -->
+            <div class="form-row">
+                <div class="form-group" style="flex:1">
+                    <label>文件名标注</label>
+                    <div class="check-group">
+                        <label class="check-item">
+                            <input type="checkbox" id="includeName" checked>
+                            <span class="check-label">在每个文件代码前以 // path/to/file.ext 标注源文件名</span>
+                        </label>
+                    </div>
+                </div>
+                <div class="form-group" style="flex:0 0 auto;align-self:flex-end">
+                    <button type="button" class="btn btn-secondary preview-trigger" id="btnPreview">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                        预览导出效果
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal-actions">
+            <button class="btn btn-secondary" onclick="app.closeModal('batchModal')">取消</button>
+            <button class="btn btn-primary" id="btnDoBatchExport">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:14px;height:14px"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                开始导出
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Source Code Preview Modal -->
+<div class="modal-overlay" id="previewModal">
+    <div class="modal modal-wide">
+        <h3>导出预览</h3>
+        <p class="modal-desc">展示选中文件在当前字体/字号下的导出效果（最多前 5 个文件，每个文件最多 60 行）</p>
+        <div class="preview-box preview-large" id="previewContent">
+            <span class="preview-empty">未选择文件</span>
+        </div>
+        <div class="preview-modal-actions">
+            <span class="preview-meta" id="previewMeta"></span>
+            <button class="btn btn-primary" onclick="app.closeModal('previewModal')">关闭</button>
+        </div>
+    </div>
+</div>
+
+<!-- Single Export Modal -->
+<div class="modal-overlay" id="singleModal">
+    <div class="modal">
+        <h3>保存图片</h3>
+        <p class="modal-desc">配置此截图的保存选项</p>
+        <div class="form-group">
+            <label>文件名</label>
+            <input type="text" id="singleFileName" placeholder="文件名">
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label>导出分辨率</label>
+                <select id="singleScale">
+                    <option value="1">1x 标准</option>
+                    <option value="2" selected>2x 高清</option>
+                    <option value="3">3x 超清</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>导出格式</label>
+                <select id="singleFormat">
+                    <option value="png">PNG</option>
+                    <option value="jpeg">JPEG</option>
+                    <option value="webp">WebP</option>
+                </select>
+            </div>
+        </div>
+        <div class="form-group">
+            <label>保存方式</label>
+            <select id="singleSaveMethod">
+                <option value="download">直接下载</option>
+                <option value="directory">选择保存位置</option>
+            </select>
+        </div>
+        <div class="modal-actions">
+            <button class="btn btn-secondary" onclick="app.closeModal('singleModal')">取消</button>
+            <button class="btn btn-primary" id="btnDoSingleExport">保存</button>
+        </div>
+    </div>
+</div>
+
+<!-- Export Progress Overlay -->
+<div class="export-progress" id="exportProgress">
+    <div class="export-progress-box">
+        <h4 id="epTitle">正在导出...</h4>
+        <div class="ep-info" id="epInfo">准备中</div>
+        <div class="ep-track"><div class="ep-fill" id="epFill"></div></div>
+        <div class="ep-counter" id="epCounter">0 / 0</div>
+        <div class="ep-cancel">
+            <button class="btn btn-secondary" id="epCancelBtn">取消导出</button>
+        </div>
+    </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+class CodeSnap {
+    constructor() {
+        this.dirHandle = null;
+        this.fileTree = [];
+        this.selectedFiles = new Map();
+        // path -> tree item (用于按路径快速查找文件项，支持 Shift 范围选择)
+        this.fileItemMap = new Map();
+        // 上次点击的文件路径，用于 Shift+Click 范围选择的起点
+        this.lastClickedFilePath = null;
+        this.currentTheme = 'macos-dark';
+        this.currentBg = '#1e1e1e';
+        this.currentBgType = 'solid';
+        this.customBgImage = null;
+        this.fontSize = 13;
+        this.maxLines = 500;
+        this.windowStyle = 'macos';
+        this.singleExportFileId = null;
+        this.exportCancelled = false;
+
+        this.THEMES = {
+            'macos-dark':  { name:'macOS Dark',  titlebarBg:'#2d2d2d', bg:'#1e1e1e', text:'#ececec' },
+            'macos-light': { name:'macOS Light', titlebarBg:'#e8e8e8', bg:'#ffffff', text:'#383a42' },
+            'dracula':     { name:'Dracula',     titlebarBg:'#21222c', bg:'#282a36', text:'#f8f8f2' },
+            'monokai':     { name:'Monokai',     titlebarBg:'#1e1f1c', bg:'#272822', text:'#f8f8f2' },
+            'nord':        { name:'Nord',        titlebarBg:'#2e3440', bg:'#3b4252', text:'#eceff4' },
+            'github':      { name:'GitHub',      titlebarBg:'#f0f0f0', bg:'#fafbfc', text:'#24292e' },
+            'one-dark':    { name:'One Dark',    titlebarBg:'#21252b', bg:'#282c34', text:'#dcdfe4' },
+            'sunset':      { name:'Sunset',      titlebarBg:'#1a1a2e', bg:'#16213e', text:'#ede0d4' },
+        };
+
+        this.BG_PRESETS = [
+            { color:'#1e1e1e', label:'深灰' },
+            { color:'#0d1117', label:'暗夜' },
+            { color:'#ffffff', label:'纯白' },
+            { color:'#f5f5f7', label:'浅灰' },
+            { color:'linear-gradient(135deg,#667eea,#764ba2)', label:'紫蓝渐变' },
+            { color:'linear-gradient(135deg,#f093fb,#f5576c)', label:'粉紫渐变' },
+            { color:'linear-gradient(135deg,#4facfe,#00f2fe)', label:'天蓝渐变' },
+            { color:'linear-gradient(135deg,#43e97b,#38f9d7)', label:'翠绿渐变' },
+            { color:'linear-gradient(135deg,#fa709a,#fee140)', label:'暖阳渐变' },
+            { color:'linear-gradient(135deg,#a18cd1,#fbc2eb)', label:'梦幻渐变' },
+        ];
+
+        this.HIDDEN_DIRS = new Set(['.git','node_modules','target','build','.idea','.vscode','.gradle','bin','dist','.next','__pycache__','.cache','.DS_Store','vendor','Pods','.settings','out','generated']);
+        this.BINARY_EXTS = new Set(['png','jpg','jpeg','gif','bmp','ico','svg','webp','mp3','mp4','wav','avi','mov','zip','tar','gz','rar','7z','jar','war','exe','dll','so','dylib','class','pyc','o','a','lib','pdf','doc','docx','xls','xlsx','ppt','pptx','ttf','otf','woff','woff2','eot']);
+        this.LANG_MAP = {
+            js:'javascript',ts:'typescript',jsx:'javascript',tsx:'typescript',
+            java:'java',kt:'kotlin',kts:'kotlin',py:'python',rb:'ruby',
+            go:'go',rs:'rust',c:'c',cpp:'cpp',h:'c',hpp:'cpp',
+            cs:'csharp',swift:'swift',php:'php',dart:'dart',
+            html:'html',htm:'html',css:'css',scss:'scss',sass:'scss',less:'less',
+            vue:'html',svelte:'html',
+            json:'json',xml:'xml',yaml:'yaml',yml:'yaml',toml:'ini',
+            md:'markdown',sql:'sql',sh:'bash',bash:'bash',zsh:'bash',
+            dockerfile:'dockerfile',graphql:'graphql',proto:'protobuf',
+            lua:'lua',r:'r',m:'objectivec',mm:'objectivec',
+            properties:'properties',ini:'ini',cfg:'ini',conf:'ini',
+            gradle:'groovy',bat:'batch',ps1:'powershell',
+        };
+
+        this.init();
+    }
+
+    init() {
+        this.bindEvents();
+        this.buildThemeGrid();
+        this.buildBgGrid();
+        this.initResizeHandle();
+    }
+
+    // ============ Events ============
+    bindEvents() {
+        document.getElementById('openFolder').onclick = () => this.openFolder();
+        document.getElementById('toggleSidebar').onclick = () => this.toggleSidebar();
+        document.getElementById('btnSettings').onclick = () => this.openModal('settingsModal');
+        document.getElementById('btnBatchExport').onclick = () => this.openBatchExport();
+        document.getElementById('btnDoBatchExport').onclick = () => this.doBatchExport();
+        document.getElementById('btnDoSingleExport').onclick = () => this.doSingleExport();
+        document.getElementById('btnPreview').onclick = () => this.openPreview();
+        document.getElementById('btnExpandAll').onclick = () => this.expandAll();
+        document.getElementById('btnCollapseAll').onclick = () => this.collapseAll();
+        document.getElementById('fileFilter').oninput = (e) => this.filterTree(e.target.value);
+        document.getElementById('fontSizeSelect').onchange = (e) => { this.fontSize = +e.target.value; this.rerenderAll(); };
+        document.getElementById('maxLinesSelect').onchange = (e) => { this.maxLines = +e.target.value; this.rerenderAll(); };
+        document.getElementById('windowStyleSelect').onchange = (e) => { this.windowStyle = e.target.value; this.rerenderAll(); };
+        // 命名方式（radio group）：切换显示前缀输入框
+        document.querySelectorAll('input[name="namingStyle"]').forEach(r => {
+            r.onchange = (e) => {
+                document.getElementById('prefixGroup').style.display = e.target.value === 'prefix' ? '' : 'none';
+            };
+        });
+        // 导出类型（radio group）：切换显示截图/源代码选项；源代码模式加宽 modal 容纳更多选项
+        document.querySelectorAll('input[name="exportType"]').forEach(r => {
+            r.onchange = (e) => {
+                const isSource = e.target.value === 'source';
+                document.getElementById('imageOptions').style.display = isSource ? 'none' : '';
+                document.getElementById('sourceOptions').style.display = isSource ? '' : 'none';
+                // 切换 modal 宽度：源代码模式用更宽的 modal-xl
+                const modal = document.querySelector('#batchModal .modal');
+                if (modal) modal.classList.toggle('modal-xl', isSource);
+                if (isSource) {
+                    this.updateExportStats();
+                }
+            };
+        });
+        // 源代码选项变化时更新统计和预览
+        document.querySelectorAll('.source-format, .source-font, input[name="sourceFontSize"], #includeName').forEach(el => {
+            el.onchange = () => {
+                this.updateExportStats();
+                this.updatePreview();
+            };
+        });
+        document.getElementById('exportFileName').oninput = () => this.updateExportStats();
+        document.getElementById('bgFileInput').onchange = (e) => this.handleBgUpload(e);
+        document.getElementById('epCancelBtn').onclick = () => { this.exportCancelled = true; };
+
+        document.querySelectorAll('.modal-overlay').forEach(overlay => {
+            overlay.onclick = (e) => { if (e.target === overlay) this.closeModal(overlay.id); };
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') document.querySelectorAll('.modal-overlay.active').forEach(m => this.closeModal(m.id));
+        });
+    }
+
+    // ============ Folder / File System ============
+    async openFolder() {
+        try {
+            if (!window.showDirectoryPicker) {
+                this.toast('你的浏览器不支持 File System Access API，请使用 Chrome 或 Edge', 'error');
+                return;
+            }
+            this.dirHandle = await window.showDirectoryPicker();
+            document.getElementById('projectName').textContent = this.dirHandle.name;
+            this.showProgress(true);
+            this.selectedFiles.clear();
+            this.fileItemMap.clear();
+            this.lastClickedFilePath = null;
+            this.fileTree = await this.readDirectory(this.dirHandle, '');
+            this.showProgress(false);
+            this.renderTree();
+            this.updateUI();
+            this.toast(`已打开: ${this.dirHandle.name}`, 'success');
+        } catch (e) {
+            this.showProgress(false);
+            if (e.name !== 'AbortError') this.toast('打开文件夹失败: ' + e.message, 'error');
+        }
+    }
+
+    async readDirectory(handle, path) {
+        const items = [];
+        for await (const [name, entry] of handle) {
+            if (entry.kind === 'directory') {
+                if (this.HIDDEN_DIRS.has(name) || name.startsWith('.')) continue;
+                const subPath = path ? `${path}/${name}` : name;
+                const children = await this.readDirectory(entry, subPath);
+                if (children.length > 0) {
+                    items.push({ name, path: subPath, kind: 'directory', children, handle: entry, expanded: false });
+                }
+            } else {
+                const ext = name.split('.').pop().toLowerCase();
+                if (this.BINARY_EXTS.has(ext)) continue;
+                const filePath = path ? `${path}/${name}` : name;
+                const item = { name, path: filePath, kind: 'file', ext, handle: entry };
+                items.push(item);
+                this.fileItemMap.set(filePath, item);
+            }
+        }
+        items.sort((a, b) => {
+            if (a.kind !== b.kind) return a.kind === 'directory' ? -1 : 1;
+            return a.name.localeCompare(b.name);
+        });
+        return items;
+    }
+
+    // ============ File Tree Rendering ============
+    renderTree(filter) {
+        if (filter === undefined) filter = document.getElementById('fileFilter').value;
+        const container = document.getElementById('fileTree');
+        if (this.fileTree.length === 0) {
+            container.innerHTML = '<div class="tree-empty"><p>点击「打开项目文件夹」<br>选择你的项目目录</p></div>';
+            return;
+        }
+        container.innerHTML = '';
+        const fragment = document.createDocumentFragment();
+        this.renderTreeItems(this.fileTree, fragment, filter);
+        container.appendChild(fragment);
+    }
+
+    renderTreeItems(items, parent, filter) {
+        for (const item of items) {
+            if (item.kind === 'directory') {
+                const matchChildren = this.hasMatchingChildren(item.children, filter);
+                if (filter && !matchChildren && !item.name.toLowerCase().includes(filter.toLowerCase())) continue;
+                const row = document.createElement('div');
+                row.className = 'tree-item';
+                const isExpanded = filter ? true : item.expanded;
+                row.innerHTML = `
+                    <span class="arrow ${isExpanded ? 'open' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" style="width:12px;height:12px"><polyline points="9 18 15 12 9 6"/></svg></span>
+                    <span class="icon">📁</span>
+                    <span class="name">${this.highlightMatch(item.name, filter)}</span>
+                `;
+                row.onclick = (e) => {
+                    e.stopPropagation();
+                    item.expanded = !item.expanded;
+                    this.renderTree(filter);
+                };
+                parent.appendChild(row);
+                if (isExpanded) {
+                    const childContainer = document.createElement('div');
+                    childContainer.className = 'tree-children';
+                    this.renderTreeItems(item.children, childContainer, filter);
+                    parent.appendChild(childContainer);
+                }
+            } else {
+                if (filter && !item.name.toLowerCase().includes(filter.toLowerCase())) continue;
+                const row = document.createElement('div');
+                row.className = 'tree-item';
+                row.dataset.path = item.path;
+                const isSelected = this.selectedFiles.has(item.path);
+                const icon = this.getFileIcon(item.ext);
+                row.innerHTML = `
+                    <span class="checkbox ${isSelected ? 'checked' : ''}"></span>
+                    <span class="icon">${icon}</span>
+                    <span class="name">${this.highlightMatch(item.name, filter)}</span>
+                `;
+                row.onclick = async (e) => {
+                    e.stopPropagation();
+                    // Shift + Click: 范围选择两个文件之间（当前可见顺序）的所有文件
+                    if (e.shiftKey && this.lastClickedFilePath && this.lastClickedFilePath !== item.path) {
+                        await this.selectRange(this.lastClickedFilePath, item.path, filter);
+                        this.renderTree(filter);
+                        return;
+                    }
+                    // 普通点击：更新起点
+                    this.lastClickedFilePath = item.path;
+                    if (isSelected) {
+                        this.removeFile(item.path);
+                        this.renderTree(filter);
+                    } else {
+                        await this.addFile(item);
+                        this.renderTree(filter);
+                    }
+                };
+                parent.appendChild(row);
+            }
+        }
+    }
+
+    hasMatchingChildren(items, filter) {
+        if (!filter) return true;
+        for (const item of items) {
+            if (item.kind === 'file' && item.name.toLowerCase().includes(filter.toLowerCase())) return true;
+            if (item.kind === 'directory' && (item.name.toLowerCase().includes(filter.toLowerCase()) || this.hasMatchingChildren(item.children, filter))) return true;
+        }
+        return false;
+    }
+
+    highlightMatch(name, filter) {
+        if (!filter) return name;
+        const idx = name.toLowerCase().indexOf(filter.toLowerCase());
+        if (idx === -1) return name;
+        return name.slice(0, idx) + '<mark style="background:#fef08a;border-radius:2px;padding:0 1px">' + name.slice(idx, idx + filter.length) + '</mark>' + name.slice(idx + filter.length);
+    }
+
+    getFileIcon(ext) {
+        const map = {
+            java:'☕', js:'📜', ts:'🔷', jsx:'⚛️', tsx:'⚛️',
+            vue:'💚', svelte:'🧡', py:'🐍', rb:'💎', go:'🐹',
+            rs:'🦀', kt:'🟣', swift:'🍎', dart:'🎯', php:'🐘',
+            html:'🌐', css:'🎨', scss:'🎨', less:'🎨',
+            json:'📋', xml:'📄', yaml:'⚙️', yml:'⚙️',
+            md:'📝', sql:'🗃️', sh:'⌨️', dockerfile:'🐳',
+        };
+        return map[ext] || '📄';
+    }
+
+    filterTree(val) { this.renderTree(val); }
+    expandAll() { this.setExpandAll(this.fileTree, true); this.renderTree(); }
+    collapseAll() { this.setExpandAll(this.fileTree, false); this.renderTree(); }
+    setExpandAll(items, val) {
+        for (const item of items) {
+            if (item.kind === 'directory') { item.expanded = val; this.setExpandAll(item.children, val); }
+        }
+    }
+
+    // ============ File Selection ============
+    // 获取当前文件树中可见（已渲染）的文件路径，按显示顺序排列
+    getVisibleFileList() {
+        const rows = document.querySelectorAll('#fileTree .tree-item[data-path]');
+        return Array.from(rows).map(r => r.dataset.path);
+    }
+
+    // Shift + Click 范围选择：选中 fromPath 和 toPath 之间（包含两端）的所有可见文件
+    async selectRange(fromPath, toPath, filter) {
+        const visible = this.getVisibleFileList();
+        const startIdx = visible.indexOf(fromPath);
+        const endIdx = visible.indexOf(toPath);
+        if (startIdx === -1 || endIdx === -1) {
+            // 起点或终点不在当前可见列表中，退化为单击选中当前文件
+            if (!this.selectedFiles.has(toPath)) {
+                const item = this.fileItemMap.get(toPath);
+                if (item) await this.addFile(item);
+            }
+            this.lastClickedFilePath = toPath;
+            return;
+        }
+        const [from, to] = startIdx < endIdx ? [startIdx, endIdx] : [endIdx, startIdx];
+        const range = visible.slice(from, to + 1);
+        let added = 0;
+        for (const p of range) {
+            if (this.selectedFiles.has(p)) continue;
+            const item = this.fileItemMap.get(p);
+            if (!item) continue;
+            await this.addFile(item);
+            added++;
+        }
+        // 起点（anchor）保持不变，允许用户继续 Shift+Click 调整范围终点
+        if (added > 0) this.toast(`已选中 ${added} 个文件（范围选择）`, 'success');
+    }
+
+    async addFile(item) {
+        try {
+            const file = await item.handle.getFile();
+            if (file.size > 2 * 1024 * 1024) {
+                this.toast(`文件 ${item.name} 过大 (>2MB)，已跳过`, 'error');
+                return;
+            }
+            const content = await file.text();
+            const lang = this.LANG_MAP[item.ext] || 'plaintext';
+            this.selectedFiles.set(item.path, {
+                path: item.path, name: item.name, ext: item.ext,
+                content, lang, handle: item.handle,
+            });
+            this.updateUI();
+        } catch (e) {
+            this.toast(`读取文件失败: ${item.name}`, 'error');
+        }
+    }
+
+    removeFile(path) {
+        this.selectedFiles.delete(path);
+        this.updateUI();
+    }
+
+    updateUI() {
+        const count = this.selectedFiles.size;
+        const badge = document.getElementById('selectedCount');
+        const btn = document.getElementById('btnBatchExport');
+        badge.textContent = count;
+        badge.style.display = count > 0 ? '' : 'none';
+        btn.disabled = count === 0;
+        this.renderContent();
+    }
+
+    // ============ Content Rendering ============
+    renderContent() {
+        const container = document.getElementById('content');
+        if (this.selectedFiles.size === 0) {
+            container.innerHTML = '';
+            const empty = document.createElement('div');
+            empty.className = 'content-empty';
+            empty.innerHTML = `
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:48px;height:48px;opacity:.3"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+                <p>从左侧文件树中选择文件</p>
+                <span style="font-size:12px;color:var(--text3)">勾选文件后，代码预览将在此处显示</span>
+            `;
+            container.appendChild(empty);
+            return;
+        }
+        container.innerHTML = '';
+        for (const [path, file] of this.selectedFiles) {
+            container.appendChild(this.createCodeCard(path, file));
+        }
+    }
+
+    createCodeCard(path, file) {
+        const card = document.createElement('div');
+        card.className = 'snap-card';
+        card.dataset.path = path;
+
+        // Actions bar (not captured in screenshot)
+        const actions = document.createElement('div');
+        actions.className = 'card-actions';
+        actions.innerHTML = `
+            <span class="file-path">${this.escapeHtml(path)}</span>
+            <button class="btn-icon" title="移除" data-action="remove">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:14px;height:14px"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+            <button class="btn-icon" title="保存图片" data-action="save">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="width:14px;height:14px"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+            </button>
+        `;
+        actions.querySelector('[data-action="remove"]').onclick = () => {
+            this.removeFile(path);
+            this.renderTree();
+        };
+        actions.querySelector('[data-action="save"]').onclick = () => {
+            this.openSingleExport(path);
+        };
+        card.appendChild(actions);
+
+        // Terminal wrapper
+        let wrapper = document.createElement('div');
+        wrapper.className = 'terminal-wrapper';
+
+        // Title bar
+        if (this.windowStyle !== 'none') {
+            const titlebar = document.createElement('div');
+            titlebar.className = 'terminal-titlebar';
+            if (this.windowStyle === 'macos') {
+                titlebar.innerHTML = `
+                    <div class="titlebar-dots"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div></div>
+                    <div class="titlebar-title">${this.escapeHtml(file.name)}</div>
+                    <div class="titlebar-spacer"></div>
+                `;
+            } else {
+                titlebar.innerHTML = `<div class="titlebar-title" style="text-align:left">${this.escapeHtml(file.name)}</div>`;
+            }
+            wrapper.appendChild(titlebar);
+        }
+
+        // Code body
+        const body = document.createElement('div');
+        body.className = 'terminal-body';
+        let lines = file.content.split('\n');
+        if (this.maxLines > 0 && lines.length > this.maxLines) {
+            lines = lines.slice(0, this.maxLines);
+            lines.push(`\n// ... (${file.content.split('\n').length - this.maxLines} more lines truncated)`);
+        }
+        const lineNums = document.createElement('div');
+        lineNums.className = 'line-numbers';
+        lineNums.innerHTML = lines.map((_, i) => i + 1).join('<br>');
+        body.appendChild(lineNums);
+
+        const codeBlock = document.createElement('div');
+        codeBlock.className = 'code-block';
+        const pre = document.createElement('pre');
+        const code = document.createElement('code');
+        code.className = `language-${file.lang}`;
+        code.textContent = lines.join('\n');
+        pre.appendChild(code);
+        codeBlock.appendChild(pre);
+        body.appendChild(codeBlock);
+        wrapper.appendChild(body);
+
+        // Footer
+        const footer = document.createElement('div');
+        footer.className = 'terminal-footer';
+        footer.innerHTML = `<span>${file.lang}</span><span>${lines.length} lines</span>`;
+        wrapper.appendChild(footer);
+
+        // Build final structure: wrap in snap-frame when gradient/image bg active
+        let captureEl = wrapper;
+        if (this.currentBgType === 'gradient' || this.currentBgType === 'image') {
+            const frame = document.createElement('div');
+            frame.className = 'snap-frame';
+            frame.dataset.bg = this.currentBgType;
+            frame.appendChild(wrapper);
+            captureEl = frame;
+        }
+        card.appendChild(captureEl);
+        this.applyBackground(captureEl);
+
+        // Highlight after insertion
+        requestAnimationFrame(() => {
+            codeBlock.querySelectorAll('code').forEach(el => {
+                try { hljs.highlightElement(el); } catch (e) { /* ignore */ }
+            });
+            body.style.fontSize = this.fontSize + 'px';
+            lineNums.style.fontSize = (this.fontSize - 1) + 'px';
+        });
+
+        return card;
+    }
+
+    applyBackground(el) {
+        el.setAttribute('data-theme', this.currentTheme);
+        if (this.currentBgType === 'image' && this.customBgImage) {
+            el.style.background = `url(${this.customBgImage}) center/cover`;
+            el.style.padding = '24px';
+        } else if (this.currentBgType === 'gradient') {
+            el.style.background = this.currentBg;
+            el.style.padding = '24px';
+        } else {
+            el.style.background = '';
+            el.style.padding = '';
+        }
+    }
+
+    rerenderAll() { this.renderContent(); }
+
+    // Get the capture element (snap-frame or terminal-wrapper) by file path
+    getCaptureEl(path) {
+        const card = document.querySelector(`.snap-card[data-path="${path}"]`);
+        if (!card) return null;
+        return card.querySelector('.snap-frame') || card.querySelector('.terminal-wrapper');
+    }
+
+    // ============ Theme ============
+    buildThemeGrid() {
+        const grid = document.getElementById('themeGrid');
+        grid.innerHTML = '';
+        for (const [id, theme] of Object.entries(this.THEMES)) {
+            const card = document.createElement('div');
+            card.className = `theme-card ${id === this.currentTheme ? 'active' : ''}`;
+            card.onclick = () => this.selectTheme(id);
+            card.innerHTML = `
+                <div class="theme-card-preview" style="background:${theme.bg};color:${theme.text}">
+                    <div style="height:6px;background:${theme.titlebarBg};margin:-4px -6px 4px;border-radius:4px 4px 0 0"></div>
+                    <span style="opacity:.5">const</span> x = <span style="opacity:.7">"hello"</span>;
+                </div>
+                <div class="theme-card-name">${theme.name}</div>
+            `;
+            grid.appendChild(card);
+        }
+    }
+
+    selectTheme(id) {
+        this.currentTheme = id;
+        document.querySelectorAll('.theme-card').forEach(c => c.classList.remove('active'));
+        document.querySelector(`.theme-card:nth-child(${Object.keys(this.THEMES).indexOf(id) + 1})`)?.classList.add('active');
+        document.querySelectorAll('.snap-frame, .terminal-wrapper').forEach(el => {
+            if (!el.closest('.snap-frame')) el.setAttribute('data-theme', id);
+        });
+    }
+
+    // ============ Background ============
+    buildBgGrid() {
+        const grid = document.getElementById('bgGrid');
+        grid.innerHTML = '';
+        this.BG_PRESETS.forEach((bg) => {
+            const opt = document.createElement('div');
+            opt.className = `bg-option ${bg.color === this.currentBg ? 'active' : ''}`;
+            opt.title = bg.label;
+            opt.style.background = bg.color;
+            if (bg.color === '#ffffff' || bg.color === '#f5f5f7') opt.style.border = '1px solid var(--border-lt)';
+            opt.onclick = () => {
+                this.currentBg = bg.color;
+                this.currentBgType = bg.color.startsWith('linear') ? 'gradient' : 'solid';
+                this.customBgImage = null;
+                document.querySelectorAll('.bg-option').forEach(o => o.classList.remove('active'));
+                opt.classList.add('active');
+                this.rerenderAll();
+            };
+            grid.appendChild(opt);
+        });
+    }
+
+    handleBgUpload(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            this.customBgImage = ev.target.result;
+            this.currentBgType = 'image';
+            document.querySelectorAll('.bg-option').forEach(o => o.classList.remove('active'));
+            this.rerenderAll();
+            this.toast('背景图片已上传', 'success');
+        };
+        reader.readAsDataURL(file);
+    }
+
+    // ============ Export ============
+    openSingleExport(path) {
+        this.singleExportFileId = path;
+        const file = this.selectedFiles.get(path);
+        if (!file) return;
+        document.getElementById('singleFileName').value = file.name.replace(/\.[^.]+$/, '') + '.png';
+        this.openModal('singleModal');
+    }
+
+    async doSingleExport() {
+        const path = this.singleExportFileId;
+        if (!path) return;
+        const fileName = document.getElementById('singleFileName').value || 'snap.png';
+        const scale = +document.getElementById('singleScale').value;
+        const format = document.getElementById('singleFormat').value;
+        const saveMethod = document.getElementById('singleSaveMethod').value;
+        this.closeModal('singleModal');
+        this.showProgress(true);
+        try {
+            const wrapper = this.getCaptureEl(path);
+            if (!wrapper) throw new Error('找不到预览元素');
+            const canvas = await html2canvas(wrapper, { scale, useCORS: true, backgroundColor: null, logging: false });
+            const mimeType = format === 'jpeg' ? 'image/jpeg' : format === 'webp' ? 'image/webp' : 'image/png';
+            const blob = await new Promise(r => canvas.toBlob(r, mimeType, 0.95));
+            if (saveMethod === 'directory' && window.showSaveFilePicker) {
+                const handle = await window.showSaveFilePicker({
+                    suggestedName: fileName,
+                    types: [{ description: 'Image', accept: { [mimeType]: [`.${format}`] } }],
+                });
+                const writable = await handle.createWritable();
+                await writable.write(blob);
+                await writable.close();
+                this.toast(`已保存: ${fileName}`, 'success');
+            } else {
+                saveAs(blob, fileName);
+                this.toast(`已下载: ${fileName}`, 'success');
+            }
+        } catch (e) {
+            if (e.name !== 'AbortError') this.toast('导出失败: ' + e.message, 'error');
+        }
+        this.showProgress(false);
+    }
+
+    openBatchExport() {
+        if (this.selectedFiles.size === 0) return;
+        this.openModal('batchModal');
+        // 初始化统计信息（预览在独立 modal 中，按需打开）
+        setTimeout(() => {
+            this.updateExportStats();
+        }, 50);
+    }
+
+    // FIX #2: Stable batch export with concurrency control, progress UI, and cleanup
+    async doBatchExport() {
+        // 源代码导出走单独流程
+        const exportType = document.querySelector('input[name="exportType"]:checked').value;
+        if (exportType === 'source') {
+            this.closeModal('batchModal');
+            await this.exportSourceCode();
+            return;
+        }
+
+        const namingStyle = document.querySelector('input[name="namingStyle"]:checked').value;
+        const prefix = document.getElementById('customPrefix').value || 'codesnap';
+        const scale = +document.querySelector('input[name="exportScale"]:checked').value;
+        const format = document.querySelector('input[name="exportFormat"]:checked').value;
+        const saveMethod = document.querySelector('input[name="saveMethod"]:checked').value;
+        this.closeModal('batchModal');
+
+        const entries = Array.from(this.selectedFiles.entries());
+        const total = entries.length;
+        const mimeType = format === 'jpeg' ? 'image/jpeg' : format === 'webp' ? 'image/webp' : 'image/png';
+        const ext = format;
+        const GROUP_SIZE = 10;
+
+        // Pre-compute filenames
+        const fileNames = entries.map(([path, file], idx) => {
+            if (namingStyle === 'original') return file.name.replace(/\.[^.]+$/, '') + '.' + ext;
+            if (namingStyle === 'prefix') return `${prefix}_${String(idx + 1).padStart(3, '0')}.${ext}`;
+            return path.replace(/[\/\\]/g, '_').replace(/\.[^.]+$/, '') + '.' + ext;
+        });
+
+        // Split into groups
+        const groups = [];
+        for (let i = 0; i < entries.length; i += GROUP_SIZE) {
+            groups.push({
+                startIdx: i,
+                entries: entries.slice(i, i + GROUP_SIZE),
+                fileNames: fileNames.slice(i, i + GROUP_SIZE),
+            });
+        }
+        const totalGroups = groups.length;
+
+        // Optional: let user pick save directory once (for "directory" mode)
+        let dirHandle = null;
+        if (saveMethod === 'directory' && window.showDirectoryPicker) {
+            try {
+                dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+            } catch (e) {
+                if (e.name === 'AbortError') return;
+                this.toast('选择文件夹失败: ' + e.message, 'error');
+                return;
+            }
+        }
+
+        this.exportCancelled = false;
+        this.showExportProgress(0, total);
+
+        let globalCompleted = 0;
+        let totalFailed = 0;
+        let totalExported = 0;
+
+        for (let g = 0; g < totalGroups; g++) {
+            if (this.exportCancelled) break;
+
+            const group = groups[g];
+            const groupResults = [];
+
+            // --- Phase 1: capture screenshots for this group ---
+            for (let i = 0; i < group.entries.length; i++) {
+                if (this.exportCancelled) break;
+
+                const [path, file] = group.entries[i];
+                const fileName = group.fileNames[i];
+
+                this.updateExportProgress(
+                    globalCompleted, total,
+                    `分组 ${g + 1}/${totalGroups} — ${file.name}`
+                );
+
+                try {
+                    const el = this.getCaptureEl(path);
+                    if (!el) { totalFailed++; globalCompleted++; continue; }
+
+                    const canvas = await html2canvas(el, {
+                        scale, useCORS: true, backgroundColor: null, logging: false,
+                    });
+                    const blob = await new Promise(r => canvas.toBlob(r, mimeType, 0.95));
+                    groupResults.push({ fileName, blob });
+
+                    // Release canvas memory immediately
+                    canvas.width = 1;
+                    canvas.height = 1;
+                } catch (e) {
+                    totalFailed++;
+                }
+
+                globalCompleted++;
+                this.updateExportProgress(globalCompleted, total, file.name);
+                await this.delay(50);
+            }
+
+            if (this.exportCancelled || groupResults.length === 0) continue;
+
+            // --- Phase 2: save this group ---
+            try {
+                if (dirHandle) {
+                    // Write files directly into the chosen directory
+                    for (const { fileName, blob } of groupResults) {
+                        const fh = await dirHandle.getFileHandle(fileName, { create: true });
+                        const writable = await fh.createWritable();
+                        await writable.write(blob);
+                        await writable.close();
+                    }
+                    totalExported += groupResults.length;
+                } else {
+                    // Create a ZIP for this group and download it
+                    const zip = new JSZip();
+                    for (const { fileName, blob } of groupResults) {
+                        zip.file(fileName, blob);
+                    }
+                    const zipName = totalGroups > 1
+                        ? `codesnap-${g + 1}of${totalGroups}.zip`
+                        : `codesnap-export.zip`;
+                    const zipBlob = await zip.generateAsync({ type: 'blob' });
+                    saveAs(zipBlob, zipName);
+                    totalExported += groupResults.length;
+                    // Release zip blob
+                    zipBlob.close ? zipBlob.close() : null;
+                }
+            } catch (e) {
+                if (e.name !== 'AbortError') {
+                    this.toast(`分组 ${g + 1} 保存失败: ${e.message}`, 'error');
+                }
+            }
+
+            // --- Phase 3: clean up group memory ---
+            groupResults.forEach(r => { r.blob = null; });
+            groupResults.length = 0;
+
+            if (g < totalGroups - 1) {
+                // Pause between groups to let GC reclaim memory
+                await this.delay(200);
+            }
+        }
+
+        this.hideExportProgress();
+        this.showProgress(false);
+
+        if (this.exportCancelled) {
+            this.toast('导出已取消', 'error');
+        } else if (totalExported > 0) {
+            const msg = dirHandle
+                ? `已保存 ${totalExported} 个文件到选定文件夹`
+                : totalGroups > 1
+                    ? `已导出 ${totalExported} 张截图，分为 ${totalGroups} 个 ZIP 文件`
+                    : `已导出 ${totalExported} 张截图 (ZIP)`;
+            this.toast(msg, 'success');
+        }
+        if (totalFailed > 0) {
+            this.toast(`${totalFailed} 个文件导出失败，已跳过`, 'error');
+        }
+    }
+
+    // ============ Source Code Export ============
+    // 将已选中的源文件导出为纯文本或 Word 文档。
+    // 文档无任何修饰，只包含源代码文件名和代码正文，代码字体可任选。
+    // 支持多格式 × 多字体组合，每个组合生成独立文件，多文件时打包 ZIP。
+
+    // 读取选中的导出格式（多选）
+    getSelectedFormats() {
+        return Array.from(document.querySelectorAll('.source-format:checked')).map(c => c.value);
+    }
+    // 读取选中的代码字体（多选）
+    getSelectedFonts() {
+        return Array.from(document.querySelectorAll('.source-font:checked')).map(c => c.value);
+    }
+    // 读取选中的字号（单选）
+    getSelectedFontSize() {
+        const el = document.querySelector('input[name="sourceFontSize"]:checked');
+        return el ? el.value : '10';
+    }
+    // 是否包含文件名行
+    getIncludeName() {
+        return document.getElementById('includeName').checked;
+    }
+    // 字号 -> 每页字符数估算（A4，单倍行距）
+    getCharsPerPage(fontSize) {
+        const map = { '9': 3600, '10': 3000, '11': 2600, '12': 2300, '14': 1900 };
+        return map[fontSize] || 3000;
+    }
+
+    // 更新导出统计信息（字符数、页面数、输出文件数）
+    updateExportStats() {
+        const entries = Array.from(this.selectedFiles.entries());
+        const includeName = this.getIncludeName();
+        const formats = this.getSelectedFormats();
+        const fonts = this.getSelectedFonts();
+        const fontSize = this.getSelectedFontSize();
+        const charsPerPage = this.getCharsPerPage(fontSize);
+
+        let totalChars = 0;
+        for (const [path, file] of entries) {
+            totalChars += (file.content || '').length;
+            if (includeName) {
+                totalChars += (path || '').length + 4; // "// " + path + "\n"
+            }
+        }
+        const pageCount = entries.length > 0 ? Math.max(1, Math.ceil(totalChars / charsPerPage)) : 0;
+        const outputCount = formats.length * fonts.length;
+
+        document.getElementById('statFileCount').textContent = entries.length;
+        document.getElementById('statCharCount').textContent = totalChars.toLocaleString();
+        document.getElementById('statPageCount').textContent = pageCount;
+        document.getElementById('statOutputCount').textContent = outputCount;
+    }
+
+    // 更新预览效果（前 2 个文件，使用选中的字体和字号）
+    // 打开独立的预览界面
+    openPreview() {
+        this.openModal('previewModal');
+        // modal 显示后立即更新内容（强制更新，绕过 active 检查）
+        this.updatePreview(true);
+    }
+
+    // 更新预览内容（在 #previewContent 中渲染）
+    // force=true 时强制更新（用于打开预览时）；否则仅当预览 modal 打开时才更新（性能优化）
+    updatePreview(force = false) {
+        const previewBox = document.getElementById('previewContent');
+        if (!previewBox) return;
+        // 若预览 modal 未打开且非强制更新，跳过 DOM 更新（避免每次勾选都重渲染）
+        const modal = document.getElementById('previewModal');
+        if (!force && !modal.classList.contains('active')) return;
+
+        const entries = Array.from(this.selectedFiles.entries());
+        if (entries.length === 0) {
+            previewBox.innerHTML = '<span class="preview-empty">未选择文件，请先在文件树中选中文件</span>';
+            previewBox.style.fontFamily = '';
+            previewBox.style.fontSize = '';
+            document.getElementById('previewMeta').textContent = '';
+            return;
+        }
+
+        const fonts = this.getSelectedFonts();
+        const fontSize = this.getSelectedFontSize();
+        const includeName = this.getIncludeName();
+        const fontName = fonts[0] || 'SF Mono';
+        const escapeHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+        const previewCount = 5;          // 预览最多 5 个文件
+        const maxLinesPerFile = 60;      // 每个文件最多 60 行
+        let html = '';
+        const shown = entries.slice(0, previewCount);
+
+        for (const [path, file] of shown) {
+            html += '<div class="preview-file">';
+            if (includeName) {
+                html += `<span class="preview-filename">// ${escapeHtml(path)}</span>`;
+            }
+            const lines = (file.content || '').split('\n');
+            const truncated = lines.length > maxLinesPerFile;
+            const displayLines = lines.slice(0, maxLinesPerFile);
+            let codeHtml = '';
+            for (const line of displayLines) {
+                codeHtml += escapeHtml(line) + '\n';
+            }
+            if (truncated) {
+                codeHtml += `\n... (省略 ${lines.length - maxLinesPerFile} 行)`;
+            }
+            html += `<span class="preview-code">${codeHtml}</span>`;
+            html += '</div>';
+        }
+
+        if (entries.length > previewCount) {
+            html += `<span class="preview-more">还有 ${entries.length - previewCount} 个文件未在预览中显示...</span>`;
+        }
+
+        previewBox.style.fontFamily = `'${fontName}', 'SF Mono', Menlo, Consolas, monospace`;
+        previewBox.style.fontSize = fontSize + 'pt';
+        previewBox.innerHTML = html;
+
+        // 更新元信息
+        const meta = document.getElementById('previewMeta');
+        if (meta) {
+            const parts = [`字体: ${fontName}`, `字号: ${fontSize}pt`];
+            if (entries.length > previewCount) parts.push(`仅显示前 ${previewCount}/${entries.length} 个文件`);
+            meta.textContent = parts.join('  ·  ');
+        }
+    }
+
+    // 主导出入口
+    async exportSourceCode() {
+        const formats = this.getSelectedFormats();
+        const fonts = this.getSelectedFonts();
+        const fontSize = this.getSelectedFontSize();
+        const includeName = this.getIncludeName();
+        let baseName = (document.getElementById('exportFileName').value || 'source-code').trim();
+        // 清理文件名：去掉非法字符和扩展名
+        baseName = baseName.replace(/[\\/:*?"<>|]/g, '_').replace(/\.(txt|doc|docx)$/i, '');
+        if (!baseName) baseName = 'source-code';
+
+        if (formats.length === 0) {
+            this.toast('请至少选择一种导出格式', 'error');
+            return;
+        }
+        if (fonts.length === 0) {
+            this.toast('请至少选择一种代码字体', 'error');
+            return;
+        }
+
+        const entries = Array.from(this.selectedFiles.entries());
+        if (entries.length === 0) {
+            this.toast('请先选择文件', 'error');
+            return;
+        }
+
+        this.showProgress(true);
+        try {
+            // 生成 format × font 个文件
+            const results = [];
+            const multiFont = fonts.length > 1;
+            for (const format of formats) {
+                for (const font of fonts) {
+                    let blob, ext;
+                    if (format === 'txt') {
+                        blob = this.makeSourceTxtBlob(entries, includeName);
+                        ext = 'txt';
+                    } else {
+                        blob = this.makeSourceDocBlob(entries, font, fontSize, includeName);
+                        ext = 'doc';
+                    }
+                    // 文件名：单字体时 baseName.ext，多字体时 baseName-fontName.ext
+                    const fontSlug = font.replace(/\s+/g, '');
+                    const fileName = multiFont
+                        ? `${baseName}-${fontSlug}.${ext}`
+                        : `${baseName}.${ext}`;
+                    results.push({ fileName, blob });
+                }
+            }
+
+            // 单文件直接下载，多文件打包 ZIP
+            if (results.length === 1) {
+                saveAs(results[0].blob, results[0].fileName);
+            } else {
+                const zip = new JSZip();
+                for (const r of results) {
+                    zip.file(r.fileName, r.blob);
+                }
+                const zipBlob = await zip.generateAsync({ type: 'blob' });
+                saveAs(zipBlob, `${baseName}.zip`);
+            }
+
+            const fileWord = results.length === 1 ? '文件' : '个文件（ZIP 打包）';
+            this.toast(`已导出 ${entries.length} 个源文件 → ${results.length} ${fileWord}`, 'success');
+        } catch (e) {
+            this.toast('导出失败: ' + e.message, 'error');
+        }
+        this.showProgress(false);
+    }
+
+    // 生成 TXT blob：纯文本，文件之间空一行分隔
+    makeSourceTxtBlob(entries, includeName) {
+        let content = '';
+        for (const [path, file] of entries) {
+            if (includeName) {
+                content += `// ${path}\n`;
+            }
+            content += file.content || '';
+            if (!content.endsWith('\n')) content += '\n';
+            content += '\n'; // 文件之间空一行
+        }
+        content = content.replace(/\n+$/, '\n');
+        return new Blob([content], { type: 'text/plain;charset=utf-8' });
+    }
+
+    // 生成 Word 文档 blob（.doc，Word 兼容 HTML 格式）
+    // 每个代码行用 <p> 包裹，white-space:pre 保留空格和缩进，字体通过 inline style 指定
+    makeSourceDocBlob(entries, fontName, fontSize, includeName) {
+        const escapeHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+        let body = '';
+        for (const [path, file] of entries) {
+            if (includeName) {
+                body += `<p style="font-family:'${fontName}';font-size:${fontSize}pt;color:#666666;margin:0 0 4pt 0;white-space:pre;">${escapeHtml('// ' + path)}</p>`;
+            }
+            const codeLines = (file.content || '').split('\n');
+            for (const line of codeLines) {
+                const htmlLine = line === '' ? '&nbsp;' : escapeHtml(line);
+                body += `<p style="font-family:'${fontName}';font-size:${fontSize}pt;margin:0;line-height:1.3;white-space:pre;">${htmlLine}</p>`;
+            }
+            body += `<p style="font-family:'${fontName}';font-size:${fontSize}pt;margin:0;">&nbsp;</p>`;
+        }
+
+        const html = `<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta charset="UTF-8">
+<title>Source Code</title>
+<!--[if gte mso 9]><xml><w:WordDocument><w:View>Normal</w:View><w:Zoom>100</w:Zoom><w:DoNotOptimizeForBrowser/></w:WordDocument></xml><![endif]-->
+<style>
+@page WordSection1 { margin: 1.5cm; }
+div.WordSection1 { page: WordSection1; }
+p { white-space: pre; }
+</style>
+</head>
+<body><div class="WordSection1">${body}</div></body>
+</html>`;
+
+        // BOM 让 Word 正确识别 UTF-8 编码（中文路径/注释不乱码）
+        return new Blob(['\ufeff', html], { type: 'application/msword' });
+    }
+
+    // ============ Export Progress UI ============
+    showExportProgress(current, total) {
+        const el = document.getElementById('exportProgress');
+        el.classList.add('active');
+        document.getElementById('epCounter').textContent = `${current} / ${total}`;
+        document.getElementById('epFill').style.width = total > 0 ? `${(current / total) * 100}%` : '0%';
+        document.getElementById('epInfo').textContent = '准备中...';
+    }
+
+    updateExportProgress(current, total, currentFile) {
+        document.getElementById('epCounter').textContent = `${current} / ${total}`;
+        document.getElementById('epFill').style.width = total > 0 ? `${(current / total) * 100}%` : '0%';
+        document.getElementById('epInfo').textContent = currentFile || '';
+    }
+
+    hideExportProgress() {
+        document.getElementById('exportProgress').classList.remove('active');
+    }
+
+    // ============ UI Helpers ============
+    toggleSidebar() { document.getElementById('sidebar').classList.toggle('collapsed'); }
+    openModal(id) { document.getElementById(id).classList.add('active'); }
+    closeModal(id) { document.getElementById(id).classList.remove('active'); }
+    showProgress(show) {
+        const bar = document.getElementById('progressBar');
+        bar.classList.toggle('active', show);
+    }
+
+    toast(msg, type = '') {
+        const container = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        el.className = `toast ${type}`;
+        el.textContent = msg;
+        container.appendChild(el);
+        setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 200); }, 2800);
+    }
+
+    delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+    escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+    }
+
+    initResizeHandle() {
+        const handle = document.getElementById('resizeHandle');
+        const sidebar = document.getElementById('sidebar');
+        let startX, startW;
+        handle.addEventListener('mousedown', (e) => {
+            startX = e.clientX;
+            startW = sidebar.offsetWidth;
+            const onMove = (ev) => {
+                const w = startW + (ev.clientX - startX);
+                sidebar.style.width = Math.max(180, Math.min(500, w)) + 'px';
+            };
+            const onUp = () => {
+                document.removeEventListener('mousemove', onMove);
+                document.removeEventListener('mouseup', onUp);
+            };
+            document.addEventListener('mousemove', onMove);
+            document.addEventListener('mouseup', onUp);
+        });
+    }
+}
+
+const app = new CodeSnap();
+</script>
+</body>
+</html>
